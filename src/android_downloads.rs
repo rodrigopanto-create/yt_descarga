@@ -36,51 +36,30 @@ pub(crate) fn prepare_download() -> Result<PathBuf, String> {
     }
 }
 
-pub(crate) fn publish_download(directory: &Path) -> Result<Vec<String>, String> {
-    let mut files = Vec::new();
-    for entry in fs::read_dir(directory).map_err(|e| format!("No se pudo leer staging: {e}"))? {
-        let entry = entry.map_err(|e| format!("No se pudo leer un archivo descargado: {e}"))?;
-        let metadata = fs::symlink_metadata(entry.path())
-            .map_err(|e| format!("No se pudo inspeccionar la descarga: {e}"))?;
-        let path = entry.path();
-        if !metadata.is_file()
-            || metadata.len() == 0
-            || matches!(
-                path.extension().and_then(|s| s.to_str()),
-                Some("part" | "ytdl" | "tmp")
-            )
-        {
-            return Err(format!(
-                "Salida incompleta o no regular: {}",
-                path.display()
-            ));
-        }
-        files.push(path);
+pub(crate) fn publish_download_file(path: &Path) -> Result<String, String> {
+    let metadata = fs::symlink_metadata(path)
+        .map_err(|e| format!("No se pudo inspeccionar la descarga: {e}"))?;
+    if !metadata.is_file()
+        || metadata.len() == 0
+        || matches!(
+            path.extension().and_then(|s| s.to_str()),
+            Some("part" | "ytdl" | "tmp")
+        )
+    {
+        return Err(format!(
+            "Salida incompleta o no regular: {}",
+            path.display()
+        ));
     }
-    if files.is_empty() {
-        return Err("yt-dlp terminó sin generar archivos; no se publicó ninguna descarga.".into());
+
+    let uri = publish_file(path)?;
+    if let Err(e) = fs::remove_file(path) {
+        log::warn!(
+            "Descarga publicada; no se pudo limpiar {}: {e}",
+            path.display()
+        );
     }
-    files.sort();
-    let mut published = Vec::new();
-    for path in files {
-        let uri = publish_file(&path).map_err(|e| {
-            format!(
-                "{e}. Publicados previamente: {published:?}. Se conserva staging en {}",
-                directory.display()
-            )
-        })?;
-        published.push(uri);
-        if let Err(e) = fs::remove_file(&path) {
-            log::warn!(
-                "Descarga publicada; no se pudo limpiar {}: {e}",
-                path.display()
-            );
-        }
-    }
-    if let Err(e) = fs::remove_dir(directory) {
-        log::warn!("No se pudo limpiar {}: {e}", directory.display());
-    }
-    Ok(published)
+    Ok(uri)
 }
 
 fn put_string(

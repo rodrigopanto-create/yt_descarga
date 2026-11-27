@@ -246,7 +246,7 @@ fn version_ytdlp_coincide(stdout: &str, tag: &str) -> bool {
     stdout.lines().map(str::trim).find(|l| !l.is_empty()) == Some(tag)
 }
 
-fn version_ytdlp_parece_valida(stdout: &str) -> bool {
+pub(crate) fn version_ytdlp_parece_valida(stdout: &str) -> bool {
     let linea = match stdout.lines().map(str::trim).find(|l| !l.is_empty()) {
         Some(v) => v,
         None => return false,
@@ -344,10 +344,18 @@ pub fn solicitud_ytdlp(dir_destino: &Path) -> Result<Solicitud<'_>, ErrorInstala
 
 /// Descarga, verifica e instala el artefacto. Devuelve la ruta final solo tras instalarlo.
 pub fn instalar_desde_release(s: &Solicitud<'_>) -> Result<PathBuf, ErrorInstalacion> {
+    let tag = resolver_tag(s.repo.trim_end_matches('/'))?;
+    instalar_version(s, &tag)
+}
+
+pub(crate) fn instalar_version(s: &Solicitud<'_>, tag: &str) -> Result<PathBuf, ErrorInstalacion> {
+    if !tag_valido(tag) {
+        return Err(ErrorInstalacion::RespuestaInvalida(
+            "Etiqueta inválida".into(),
+        ));
+    }
     let repo = s.repo.trim_end_matches('/');
     let cliente = construir_cliente(Policy::limited(10))?;
-
-    let tag = resolver_tag(repo)?;
     let url_base = format!("{repo}/releases/download/{tag}");
 
     let sumas = descargar_texto(&cliente, &format!("{url_base}/{ARCHIVO_SUMAS}"))?;
@@ -372,8 +380,62 @@ pub fn instalar_desde_release(s: &Solicitud<'_>) -> Result<PathBuf, ErrorInstala
 
     validar_formato(temporal.ruta(), s.artefacto.formato)?;
     marcar_ejecutable(temporal.ruta())?;
-    verificar_ejecucion(temporal.ruta(), &s.verificacion, &tag)?;
+    verificar_ejecucion(temporal.ruta(), &s.verificacion, tag)?;
 
+    temporal.instalar(&destino)?;
+    Ok(destino)
+}
+
+pub(crate) fn ultima_version_ytdlp() -> Result<String, ErrorInstalacion> {
+    let tag = resolver_tag(REPO_YTDLP)?;
+    if !version_ytdlp_parece_valida(&tag) {
+        return Err(ErrorInstalacion::RespuestaInvalida(format!(
+            "Versión estable inesperada: {tag}"
+        )));
+    }
+    Ok(tag)
+}
+
+#[cfg(target_os = "android")]
+pub(crate) fn instalar_zipapp(
+    dir: &Path,
+    tag: &str,
+    verificar: impl FnOnce(&Path, &str) -> Result<(), String>,
+) -> Result<PathBuf, ErrorInstalacion> {
+    instalar_zipapp_desde(REPO_YTDLP, dir, tag, verificar)
+}
+
+#[cfg(any(target_os = "android", test))]
+fn instalar_zipapp_desde(
+    repo: &str,
+    dir: &Path,
+    tag: &str,
+    verificar: impl FnOnce(&Path, &str) -> Result<(), String>,
+) -> Result<PathBuf, ErrorInstalacion> {
+    if !version_ytdlp_parece_valida(tag) || tag.lines().count() != 1 {
+        return Err(ErrorInstalacion::RespuestaInvalida(
+            "Versión inválida".into(),
+        ));
+    }
+    let cliente = construir_cliente(Policy::limited(10))?;
+    let base = format!("{repo}/releases/download/{tag}");
+    let sumas = descargar_texto(&cliente, &format!("{base}/{ARCHIVO_SUMAS}"))?;
+    let esperado = buscar_checksum(&sumas, "yt-dlp")?;
+    let respuesta = abrir_respuesta(&cliente, &format!("{base}/yt-dlp"), YTDLP_TAMANO_MAX)?;
+    fs::create_dir_all(dir).map_err(|e| ErrorInstalacion::Escritura(e.to_string()))?;
+    let mut temporal = ArchivoTemporal::crear(dir, "yt-dlp.pyz")?;
+    let obtenido = descargar_a_archivo(
+        respuesta,
+        temporal.archivo()?,
+        YTDLP_TAMANO_MIN,
+        YTDLP_TAMANO_MAX,
+    )?;
+    temporal.cerrar()?;
+    if obtenido != esperado {
+        return Err(ErrorInstalacion::ChecksumIncorrecto { esperado, obtenido });
+    }
+    verificar(temporal.ruta(), tag).map_err(ErrorInstalacion::Validacion)?;
+    let destino = dir.join(format!("yt-dlp-{tag}-{esperado}.pyz"));
     temporal.instalar(&destino)?;
     Ok(destino)
 }
@@ -399,7 +461,14 @@ fn construir_cliente(politica: Policy) -> Result<Client, ErrorInstalacion> {
 /// evitando la API REST (con límite de peticiones anónimas).
 fn resolver_tag(repo: &str) -> Result<String, ErrorInstalacion> {
     let url = format!("{repo}/releases/latest");
-    let cliente = construir_cliente(Policy::none())?;
+    let cliente = Client::builder()
+        .redirect(Policy::none())
+        .https_only(!cfg!(test))
+        .connect_timeout(Duration::from_secs(5))
+        .timeout(Duration::from_secs(12))
+        .user_agent(concat!("yt_descarga/", env!("CARGO_PKG_VERSION")))
+        .build()
+        .map_err(|e| ErrorInstalacion::Red(format!("no se pudo crear el cliente HTTP: {e}")))?;
     let respuesta = cliente
         .get(&url)
         .send()
@@ -1188,6 +1257,50 @@ mod pruebas {
             temporales(dir)
         );
         assert!(!dir.join(DESTINO).exists(), "no debe instalarse nada");
+    }
+
+    #[test]
+    fn zipapp_verifica_hash_y_version_antes_de_activarse() {
+        let dir = DirPrueba::nuevo("zipapp");
+        let contenido: Arc<[u8]> = vec![42; YTDLP_TAMANO_MIN as usize].into();
+        let hash = sha256(&contenido);
+        let base = servidor(vec![
+            (
+                format!("/releases/download/{TAG}/{ARCHIVO_SUMAS}"),
+                Resp::Ok(format!("{hash}  yt-dlp\n").into_bytes().into()),
+            ),
+            (
+                format!("/releases/download/{TAG}/yt-dlp"),
+                Resp::Ok(Arc::clone(&contenido)),
+            ),
+        ]);
+        let rechazado =
+            instalar_zipapp_desde(&base, &dir.0, TAG, |_, _| Err("versión incorrecta".into()));
+        assert!(rechazado.is_err());
+        assert_sin_rastro(&dir.0);
+        let path = instalar_zipapp_desde(&base, &dir.0, TAG, |path, tag| {
+            assert_eq!(tag, TAG);
+            assert_eq!(fs::read(path).unwrap(), contenido.as_ref());
+            Ok(())
+        })
+        .unwrap();
+        assert_eq!(
+            path.file_name().unwrap().to_string_lossy(),
+            format!("yt-dlp-{TAG}-{hash}.pyz")
+        );
+        let malo = servidor(vec![
+            (
+                format!("/releases/download/{TAG}/{ARCHIVO_SUMAS}"),
+                Resp::Ok(format!("{}  yt-dlp\n", "0".repeat(64)).into_bytes().into()),
+            ),
+            (
+                format!("/releases/download/{TAG}/yt-dlp"),
+                Resp::Ok(contenido),
+            ),
+        ]);
+        assert!(instalar_zipapp_desde(&malo, &dir.0, TAG, |_, _| panic!()).is_err());
+        assert_eq!(sha256(&fs::read(path).unwrap()), hash);
+        assert!(temporales(&dir.0).is_empty());
     }
 
     fn parchear_arquitectura(original: &[u8]) -> Arc<[u8]> {

@@ -44,6 +44,9 @@ which = "6.0"
 # por lo que no añade coste de compilación ni tamaño en escritorio ni Android.
 ring = "0.17"
 
+[target.'cfg(all(unix, not(target_arch = "wasm32")))'.dependencies]
+libc = "0.2"
+
 # -----------------------------------------------------------------
 # DEPENDENCIAS EXCLUSIVAS PARA WEBASSEMBLY (Navegador)
 # -----------------------------------------------------------------
@@ -73,14 +76,13 @@ ndk-sys = "0.5"
 android_logger = "0.13"
 android-activity = { version = "0.5", features = ["native-activity"] }
 log = "0.4"
-libc = "0.2"
-
 [package.metadata.android]
 package = "com.rodrigo.yt_descarga"
 build_targets = ["aarch64-linux-android"]
 
 # 1. Copia assets generales (si los usas en desktop)
 assets = "./assets"
+resources = "./android/res"
 
 # 2. Librerías nativas adicionales cargadas en tiempo de ejecución
 runtime_libs = "target/android-runtime-libs"
@@ -94,5 +96,7 @@ min_sdk_version = 24
 
 [package.metadata.android.application]
 theme = "@android:style/Theme.DeviceDefault.NoActionBar"
+icon = "@mipmap/ic_launcher"
+label = "YT Descarga"
 # Sin esto, algunos dispositivos no extraen libytdlp.so/libffmpeg.so a disco y el "exec" falla con "No such file or directory".
 extract_native_libs = true

@@ -29,10 +29,11 @@ async fn procesar_descarga_web(payload: web::Json<DownloadPayload>) -> impl Resp
     // Hilo dedicado a escuchar y mostrar en la consola del backend lo que yt-dlp reporte
     std::thread::spawn(move || {
         while let Ok(msg) = rx.recv() {
-            println!("[yt-dlp] {}", msg);
             if msg == "__FIN__" {
-                println!("[BACKEND] ¡Descarga finalizada con éxito!");
+                println!("[BACKEND] Proceso de descarga terminado.");
                 break;
+            } else if yt_descarga_lib::downloader::interpretar_progreso(&msg).is_none() {
+                println!("[yt-dlp] {}", msg);
             }
         }
     });
@@ -73,9 +74,12 @@ fn iniciar_servidor_web() {
 fn main() -> eframe::Result<()> {
     iniciar_servidor_web();
 
+    let icon = eframe::icon_data::from_png_bytes(include_bytes!("../icons/icon-192.png"))
+        .expect("El icono integrado de la aplicación debe ser un PNG válido");
     let options = eframe::NativeOptions {
         viewport: egui::ViewportBuilder::default()
             .with_inner_size([720.0, 480.0])
+            .with_icon(icon)
             .with_resizable(true),
         ..Default::default()
     };

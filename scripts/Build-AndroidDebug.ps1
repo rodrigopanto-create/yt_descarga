@@ -44,6 +44,10 @@ try {
         if ($LASTEXITCODE -ne 0) {
             throw "cargo apk build fallo con codigo $LASTEXITCODE"
         }
+        python scripts/package_android_share.py
+        if ($LASTEXITCODE -ne 0) {
+            throw "No se pudo empaquetar la actividad para compartir."
+        }
     } finally {
         Pop-Location
     }

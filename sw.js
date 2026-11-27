@@ -1,5 +1,5 @@
 const CACHE_PREFIX = `yt-descarga-${self.registration.scope}-`;
-const CACHE_NAME = `${CACHE_PREFIX}shell-v2`;
+const CACHE_NAME = `${CACHE_PREFIX}shell-v3`;
 const APP_SHELL = [
   './',
   './index.html',

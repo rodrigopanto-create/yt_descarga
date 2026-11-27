@@ -31,7 +31,9 @@ cargador `/system/bin/linker64` y dependencia de `libpython3.15.so`; su fuente e
 `android/launcher.c`. Ya está copiado como `jniLibs/arm64-v8a/libpython3.so`, y
 `assets/android-runtime/manifest.json` enumera los 2711 archivos de CPython con sus hashes.
 En un dispositivo ARM64 con Android 12 se verificaron el arranque, la extracción del runtime,
-los imports esenciales, Python `3.15.0` y yt-dlp `2026.08.19`. La prueba inicial con
+los imports esenciales, Python `3.15.0` y yt-dlp `2026.08.19`. También se verificó la
+actualización privada a `2026.11.23` y su persistencia tras reiniciar la app; la versión
+incluida en el APK sigue siendo la declarada en el manifiesto. La prueba inicial con
 `https://example.invalid/` terminó con el error DNS esperado; no era una descarga real.
 
 Las bibliotecas compartidas antiguas de MPV/FFmpeg no constituyen una distribución completa: faltan
@@ -62,6 +64,13 @@ Con `-IncludeFfmpeg` prepara siete binarios y comprueba también las dos licenci
 elegido: tras compilar con ffmpeg, usar el mismo flag para reconstruir ese APK.
 El APK se encuentra en `target/debug/apk/yt_descarga_lib.apk` (o bajo `CARGO_TARGET_DIR`).
 No se instala ni se desinstala automáticamente ninguna app.
+
+La compilación requiere también Python 3, JDK y las herramientas Android 33.0.2:
+después de `cargo apk build`, `scripts/package_android_share.py` añade y firma la
+actividad que recibe enlaces desde Compartir. El script PowerShell lo ejecuta
+automáticamente. En Linux, tras configurar el entorno y ejecutar `cargo apk build`,
+ejecuta `python3 scripts/package_android_share.py`. El APK sin ese paso no incluye
+Compartir.
 
 El manifiesto tiene un límite de 2 MiB y 4096 archivos. Los módulos vacíos de CPython se
 aceptan únicamente cuando el manifiesto declara el SHA-256 del contenido vacío. Antes de
@@ -94,8 +103,9 @@ Los imports del ejecutable de escritorio se excluyen de WASM.
 ### Red y Descargas públicas
 
 El APK declara `android.permission.INTERNET`. En Android 10 o posterior, yt-dlp escribe en
-un staging privado por intento; solo al terminar correctamente se copian los archivos a
-MediaStore Downloads con `RELATIVE_PATH=Download/yt_descarga` e `IS_PENDING=1`. La entrada se
+un staging privado por intento; cada archivo terminado se copia a MediaStore Downloads al
+recibir el evento `after_move`, sin esperar a que finalice una playlist completa. Se usa
+`RELATIVE_PATH=Download/yt_descarga` e `IS_PENDING=1`. La entrada se
 publica con `IS_PENDING=0` después de copiar, sincronizar y cerrar el descriptor. La UI solo
 anuncia éxito cuando MediaStore confirma la publicación y muestra la URI `content://`.
 No se solicitan permisos generales de almacenamiento ni se escribe directamente en
@@ -279,6 +289,10 @@ además su hash con `SHA2-256SUMS` de la misma release antes de incorporarlo.
   `/system/bin/sh <wrapper> <argumentos>`; el wrapper configura `PYTHONHOME` y ejecuta el PIE
   empaquetado en `nativeLibraryDir`. No se marca ejecutable ni se ejecuta directamente desde
   `files/`, respetando las restricciones W^X.
+- `files/ytdlp-updates/`: zipapps actualizados que se descargan y verifican aparte. El
+  wrapper apunta a la versión válida seleccionada; el zipapp cubierto por el manifiesto
+  del APK no se modifica. Las actualizaciones se verifican con el SHA-256 de la release
+  y mediante `--version`; el checksum se obtiene por HTTPS, sin comprobar la firma GPG.
 - `nativeLibraryDir/`: solo lectura desde la app; contiene el intérprete y, opcionalmente, ffmpeg.
 
 Si falta el manifiesto o cualquier artefacto requerido, el resolvedor devuelve un error explícito.

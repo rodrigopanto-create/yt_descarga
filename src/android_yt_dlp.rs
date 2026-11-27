@@ -91,6 +91,13 @@ struct RuntimeFile {
 pub(crate) struct AndroidTools {
     pub ytdlp: PathBuf,
     pub ffmpeg: Option<PathBuf>,
+    pub version: String,
+    python: PathBuf,
+    python_home: PathBuf,
+    native_dir: PathBuf,
+    ca_bundle: PathBuf,
+    updates_dir: PathBuf,
+    pub aviso: Option<String>,
 }
 
 #[cfg(target_os = "android")]
@@ -241,7 +248,18 @@ pub(crate) fn prepare_android_tools() -> Result<AndroidTools, String> {
     }
 
     let python_home = runtime_dir.join("python");
-    let ytdlp_zipapp = runtime_dir.join("yt-dlp.pyz");
+    let updates_dir = app_files.join("ytdlp-updates");
+    let mut version = manifest.ytdlp_version.clone();
+    let mut ytdlp_zipapp = runtime_dir.join("yt-dlp.pyz");
+    let aviso = match cached_updates(&updates_dir, &version, &python, &python_home, &native_dir) {
+        Ok((Some((path, cached_version)), warning)) => {
+            ytdlp_zipapp = path;
+            version = cached_version;
+            warning
+        }
+        Ok((None, warning)) => warning,
+        Err(error) => Some(format!("No se pudo verificar la actualización guardada: {error}. Se usará la versión incluida.")),
+    };
     let wrapper_dir = app_files.join("bin");
     fs::create_dir_all(&wrapper_dir)
         .map_err(|e| format!("No se pudo crear {}: {e}", wrapper_dir.display()))?;
@@ -275,13 +293,94 @@ pub(crate) fn prepare_android_tools() -> Result<AndroidTools, String> {
     Ok(AndroidTools {
         ytdlp: wrapper,
         ffmpeg,
+        version,
+        python,
+        python_home,
+        native_dir,
+        ca_bundle,
+        updates_dir,
+        aviso,
     })
+}
+
+#[cfg(target_os = "android")]
+fn cached_updates(
+    dir: &Path,
+    bundled: &str,
+    python: &Path,
+    home: &Path,
+    native_dir: &Path,
+) -> Result<(Option<(PathBuf, String)>, Option<String>), String> {
+    let entries = match fs::read_dir(dir) {
+        Ok(entries) => entries,
+        Err(e) if e.kind() == io::ErrorKind::NotFound => return Ok((None, None)),
+        Err(e) => return Err(e.to_string()),
+    };
+    let mut candidates = Vec::new();
+    for entry in entries {
+        let entry = entry.map_err(|e| e.to_string())?;
+        let name = entry.file_name();
+        let Some(name) = name.to_str() else { continue };
+        let Some(body) = name
+            .strip_prefix("yt-dlp-")
+            .and_then(|s| s.strip_suffix(".pyz"))
+        else {
+            continue;
+        };
+        let Some((version, hash)) = body.split_once('-') else {
+            continue;
+        };
+        if crate::runner::instalador::version_ytdlp_parece_valida(version)
+            && validate_hash(hash, "sha256").is_ok()
+            && version > bundled
+        {
+            candidates.push((version.to_string(), hash.to_string(), entry.path()));
+        }
+    }
+    candidates.sort_by(|a, b| b.0.cmp(&a.0));
+    let mut warning = None;
+    for (version, hash, path) in candidates {
+        if let Err(error) = verify_file_hash(&path, &hash)
+            .and_then(|_| verify_ytdlp(python, home, native_dir, &path, &version))
+        {
+            warning = Some(format!(
+                "Actualización guardada {version} inválida: {error}."
+            ));
+            continue;
+        }
+        return Ok((Some((path, version)), warning));
+    }
+    Ok((None, warning))
+}
+
+#[cfg(target_os = "android")]
+pub(crate) fn actualizar_android(tools: &mut AndroidTools, version: &str) -> Result<(), String> {
+    let zipapp =
+        crate::runner::instalador::instalar_zipapp(&tools.updates_dir, version, |path, tag| {
+            verify_ytdlp(
+                &tools.python,
+                &tools.python_home,
+                &tools.native_dir,
+                path,
+                tag,
+            )
+        })
+        .map_err(|e| e.to_string())?;
+    install_wrapper(
+        &tools.ytdlp,
+        &tools.python,
+        &tools.python_home,
+        &zipapp,
+        &tools.ca_bundle,
+    )?;
+    tools.version = version.to_string();
+    Ok(())
 }
 
 /// API de compatibilidad: devuelve el wrapper que `YtDlpCommand` ejecuta mediante `/system/bin/sh`.
 #[cfg(target_os = "android")]
 pub fn ensure_yt_dlp_executable() -> Result<PathBuf, String> {
-    prepare_android_tools().map(|tools| tools.ytdlp)
+    crate::runner::resolver_binarios().map(|tools| tools.ytdlp)
 }
 
 #[cfg(target_os = "android")]
