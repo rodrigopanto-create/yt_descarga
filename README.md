@@ -6,6 +6,10 @@ sitios compatibles con yt-dlp. La disponibilidad depende del sitio, el contenido
 La interfaz recibe mensajes de los hilos de trabajo mediante canales MPSC. El backend Actix
 permite utilizar el cliente WASM desde un navegador.
 
+La interfaz nativa usa una estética retro cyberpunk, con una consola que distingue errores,
+avisos y archivos completados. Un splash animado prepara las herramientas al iniciar para
+reutilizarlas al descargar, en lugar de esperar a esa preparación después de solicitar un archivo.
+
 Usa la aplicación únicamente con contenido que tengas permiso para descargar y respeta las
 condiciones del servicio y los derechos de sus autores.
 
@@ -16,10 +20,12 @@ condiciones del servicio y los derechos de sus autores.
    plano; el resultado se reutiliza durante la ejecución de la aplicación.
 2. Pega un enlace o, en Android, compártelo desde otra aplicación hacia **YT Descarga**.
    Después elige **MP3** para audio o **MP4** para video.
-3. La consola muestra el estado y los errores. La barra indica el avance de la transferencia
-   actual: no representa el porcentaje total de una playlist ni de una conversión.
-4. **Detener** solicita cancelar la descarga y sus procesos auxiliares. Si las herramientas
-   aún se están preparando, la cancelación queda pendiente hasta que termine esa fase.
+3. El panel de estado muestra la etapa activa; la barra indica el avance de la transferencia
+   actual o se anima mientras yt-dlp calcula el progreso. No representa el porcentaje total
+   de una playlist ni de una conversión. La consola conserva las etapas y presenta los
+   mensajes de yt-dlp en un formato más legible.
+4. **DETENER PROCESO** solicita cancelar la descarga y sus procesos auxiliares. Si las
+   herramientas aún se están preparando, la cancelación queda pendiente hasta que termine esa fase.
 
 En Android 10 o posterior los archivos terminados se publican en `Download/yt_descarga`.
 En una playlist se publica cada archivo cuando termina, sin esperar al resto. Los archivos
