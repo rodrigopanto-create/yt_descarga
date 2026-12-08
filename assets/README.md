@@ -112,7 +112,8 @@ Con los artefactos ya preparados, genera el JSON y sus hashes desde la raíz del
 El script requiere `jniLibs/arm64-v8a/libpython3.so`, el árbol expandido
 `assets/android-runtime/python/lib/python3.<minor>/` (con `os.py`, `encodings` y módulos `.so` en
 `lib-dynload` y `python3<minor>.zip`) y `assets/android-runtime/yt-dlp.pyz`. Para incluir ffmpeg,
-añadir `-IncludeFfmpeg` después de empaquetar y revisar `libffmpeg.so`.
+añadir `-IncludeFfmpeg -FfmpegVersion 8.0.3` después de empaquetar y verificar
+la versión de `libffmpeg.so` y `libffprobe.so`.
 
 El APK firmado es la raíz de confianza local del manifiesto y los assets. Los SHA-256 detectan
 cambios accidentales y discrepancias de empaquetado, pero no protegen si el APK/manifiesto se
@@ -158,6 +159,7 @@ Antes de distribuir el APK, acompañarlo de las fuentes exactas FFmpeg/LAME, amb
 de compilación, los cambios locales si existieran y las instrucciones de reconstrucción
 para cumplir las obligaciones LGPL. No distribuir únicamente los binarios sin ese material.
 
-Después de compilar, regenerar el manifiesto con `-IncludeFfmpeg`. Si una herramienta
+Después de compilar, regenerar el manifiesto con `-IncludeFfmpeg` y la versión
+verificada mediante `-FfmpegVersion`. Si una herramienta
 declarada falla su validación, se informa el error; no se oculta como si estuviera ausente.
 Si no se incluye la pareja, la solicitud de MP3 se rechaza antes de iniciar una descarga.

@@ -1,6 +1,8 @@
 pub mod ffmpeg;
 pub mod finder;
-pub mod process;
+mod firma;
+#[cfg(not(target_arch = "wasm32"))]
+pub mod instalador;
 pub mod ytdlp;
 
 pub use finder::{resolver_binarios, BinaryPaths};

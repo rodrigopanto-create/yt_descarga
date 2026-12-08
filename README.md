@@ -26,7 +26,7 @@ $env:ANDROID_NDK_HOME = "$env:LOCALAPPDATA\Android\Sdk\ndk\30.0.16248370"
 .\scripts\Build-FFmpegAndroid.ps1
 .\scripts\Generate-AndroidRuntimeManifest.ps1 `
   -RuntimeVersion cpython-3.15.0-android-arm64-v2 `
-  -PythonVersion 3.15.0 -YtDlpVersion 2026.08.19 -IncludeFfmpeg
+  -PythonVersion 3.15.0 -YtDlpVersion 2026.08.19 -IncludeFfmpeg -FfmpegVersion 8.0.3
 ```
 
 El script descarga fuentes con versiones y SHA-256 fijados y compila ejecutables PIE ARM64
@@ -38,6 +38,22 @@ proporcionar también las fuentes correspondientes y la receta de compilación d
 ## Compilar para Android
 
 Requisitos: Rust, el target Android de Rust, Android NDK y `cargo-apk`.
+
+Se usa la copia local de `android-activity` 0.5.2 en `vendor/android-activity`:
+incluye el parche para iniciar `NativeActivity` cuando Android no proporciona
+estado guardado. Conserva su licencia y debe mantenerse junto al proyecto.
+La copia local de `winit` incorpora el soporte de teclado de Android.
+
+El empaquetado incluye la actividad para recibir enlaces compartidos y el selector
+de archivos para importar cookies de X; requiere Python 3, el JDK y Android SDK
+Build Tools. Las cookies son credenciales y deben mantenerse privadas.
+
+Las actualizaciones de yt-dlp se activan solo tras verificar la firma OpenPGP
+de `SHA2-256SUMS` con la clave oficial incluida en `src/runner/yt-dlp-public.key`
+(huella `AC0CBBE6848D6A873464AF4E57CF65933B5A7581`) y el SHA-256 del archivo.
+Se vuelven a verificar ambos antes de usar una actualización guardada. Si la clave
+del proveedor cambia o se revoca, habrá que actualizarla en la aplicación; una
+firma válida no protege ante el compromiso de la clave de firma del proveedor.
 
 ```powershell
 rustup target add aarch64-linux-android

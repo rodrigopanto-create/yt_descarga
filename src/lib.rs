@@ -1,3 +1,4 @@
+mod android_downloads;
 pub mod android_yt_dlp;
 pub mod app;
 pub mod downloader;

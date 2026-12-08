@@ -11,10 +11,19 @@ param(
     [ValidatePattern('^[0-9]{4}\.[0-9]{1,2}\.[0-9]{1,2}$')]
     [string] $YtDlpVersion,
 
-    [switch] $IncludeFfmpeg
+    [switch] $IncludeFfmpeg,
+
+    [ValidatePattern('^[0-9]+\.[0-9]+\.[0-9]+$')]
+    [string] $FfmpegVersion
 )
 
 $ErrorActionPreference = 'Stop'
+if ($IncludeFfmpeg -and -not $FfmpegVersion) {
+    throw 'Indique -FfmpegVersion con la version verificada de FFmpeg y FFprobe.'
+}
+if ($FfmpegVersion -and -not $IncludeFfmpeg) {
+    throw '-FfmpegVersion requiere -IncludeFfmpeg.'
+}
 $repoRoot = Split-Path -Parent $PSScriptRoot
 $pythonExecutable = Join-Path $repoRoot 'jniLibs\arm64-v8a\libpython3.so'
 $pythonAssets = Join-Path $repoRoot 'assets\android-runtime\python'
@@ -104,6 +113,7 @@ $manifest = [ordered]@{
     python_files = $files
     ffmpeg_sha256 = $ffmpegHash
     ffprobe_sha256 = $ffprobeHash
+    ffmpeg_version = if ($IncludeFfmpeg) { $FfmpegVersion } else { $null }
 }
 
 $json = $manifest | ConvertTo-Json -Depth 8

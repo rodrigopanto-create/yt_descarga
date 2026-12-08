@@ -13568,5 +13568,6 @@
                          }
                      ],
     "ffmpeg_sha256":  "9c1b4c5a8fbe20368d869da4a9af03f7fd6c02537e1621b07af30cdaac398d11",
-    "ffprobe_sha256":  "199e41b22749102261c93fc5576f0bea55eb30eb93d98e9c4a093c4b3dc0ffad"
+    "ffprobe_sha256":  "199e41b22749102261c93fc5576f0bea55eb30eb93d98e9c4a093c4b3dc0ffad",
+    "ffmpeg_version": "8.0.3"
 }

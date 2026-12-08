@@ -8,6 +8,14 @@ param(
 
 $ErrorActionPreference = 'Stop'
 $repoRoot = Split-Path -Parent $PSScriptRoot
+$targetRoot = Join-Path $repoRoot 'target'
+if ($env:CARGO_TARGET_DIR) {
+    if ([IO.Path]::IsPathRooted($env:CARGO_TARGET_DIR)) {
+        $targetRoot = $env:CARGO_TARGET_DIR
+    } else {
+        $targetRoot = Join-Path $repoRoot $env:CARGO_TARGET_DIR
+    }
+}
 if ($DebugSigning -and -not $Release) {
     throw '-DebugSigning requiere -Release; solo se usa para pruebas locales optimizadas.'
 }
@@ -66,6 +74,9 @@ if (-not $env:JAVA_HOME) {
 }
 if ($env:JAVA_HOME -and (Test-Path (Join-Path $env:JAVA_HOME 'bin\java.exe'))) {
     $env:PATH = "$(Join-Path $env:JAVA_HOME 'bin');$env:PATH"
+}
+if (-not $env:ANDROID_HOME -and -not $env:ANDROID_SDK_ROOT) {
+    $env:ANDROID_HOME = Join-Path $env:LOCALAPPDATA 'Android\Sdk'
 }
 
 # Keep CPython's underscore-prefixed standard-library directories in APK assets.
@@ -145,6 +156,14 @@ try {
         if ($LASTEXITCODE -ne 0) {
             throw "cargo-apk termino con codigo $LASTEXITCODE"
         }
+        $python = Get-Command py -ErrorAction SilentlyContinue
+        if (-not $python) {
+            throw 'Se requiere el lanzador Python (py) para empaquetar Compartir.'
+        }
+        $shareArgs = @('-3', (Join-Path $repoRoot 'scripts\package_android_share.py'))
+        if ($Release) { $shareArgs += '--release' }
+        & $python.Source @shareArgs
+        if ($LASTEXITCODE -ne 0) { throw 'Fallo el empaquetado de Compartir.' }
     } finally {
         Pop-Location
     }
@@ -152,7 +171,7 @@ try {
         $distribution = Join-Path $repoRoot 'target\release\distribution'
         New-Item -ItemType Directory -Force -Path $distribution | Out-Null
         $candidateApk = Join-Path $distribution "signing-$([guid]::NewGuid()).apk"
-        $sourceApk = Join-Path $repoRoot 'target\release\apk\yt_descarga_lib.apk'
+        $sourceApk = Join-Path $targetRoot 'release\apk\yt_descarga_lib.apk'
         & $java -jar $apksignerJar sign --ks $KeystorePath --ks-key-alias $KeyAlias `
             --ks-pass env:YT_DESCARGA_SIGNING_PASSWORD --key-pass env:YT_DESCARGA_SIGNING_PASSWORD `
             --v1-signing-enabled true --v2-signing-enabled true --v3-signing-enabled true `

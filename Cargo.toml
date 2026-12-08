@@ -14,6 +14,9 @@ log = "0.4"
 serde = { version = "1.0", features = ["derive"] }
 serde_json = "1.0"
 ring = "0.17"
+libc = "0.2"
+reqwest = { version = "0.11", default-features = false, features = ["blocking", "json", "rustls-tls"] }
+sequoia-openpgp = { version = "2", default-features = false, features = ["crypto-rust", "allow-experimental-crypto", "allow-variable-time-crypto"] }
 
 [target.'cfg(target_os = "android")'.dependencies]
 eframe = { version = "0.27.2", default-features = false, features = ["default_fonts", "glow", "android-native-activity"] }
@@ -26,6 +29,10 @@ libmpv-sys = { version = "3.0.1", optional = true }
 
 [features]
 mpv = ["dep:libmpv-sys"]
+
+[patch.crates-io]
+android-activity = { path = "vendor/android-activity" }
+winit = { path = "vendor/winit" }
 
 [package.metadata.android]
 package = "com.rodrigo.yt_descarga"
