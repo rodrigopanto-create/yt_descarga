@@ -67,6 +67,12 @@ No se usan los artefactos actuales `assets/yt-dlp.bin` ni `jniLibs/arm64-v8a/lib
 runtime Python: el primero es un ejecutable Linux/glibc y el segundo no demuestra compatibilidad
 con Bionic ni que sea un ejecutable CLI.
 
+La receta activa `scripts/Build-FFmpegAndroid.ps1` fija los SHA-256 de las fuentes de FFmpeg
+8.0.3 y LAME 3.100; no verifica una firma del autor de FFmpeg. Los materiales y la receta
+anteriores de FFmpeg 9.0.2 permanecen en el historial de `main`, pero no corresponden a los
+binarios 8.0.3 actuales y no deben usarse como sus fuentes de distribución. Antes de distribuir,
+proporcionar las fuentes exactas, la receta y los materiales necesarios para cumplir sus licencias.
+
 ## Manifiesto
 
 Crear `assets/android-runtime/manifest.json` con este esquema (todos los hashes deben ser SHA-256

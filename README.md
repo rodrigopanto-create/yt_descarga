@@ -50,6 +50,11 @@ antiguas de MPV. Las licencias se copian a los assets del APK; antes de distribu
 proporcionar también las fuentes correspondientes y la receta de compilación descrita en
 [`assets/README.md`](./assets/README.md).
 
+La CI comprueba el formato Rust y compila la librería para Android ARM64, pero no sustituye
+las pruebas en un dispositivo. La prueba sin conexión `scripts/test_android_ffmpeg.py` verifica
+la conversión y decodificación MP3 y la unión de pistas mediante el runtime instalado; requiere
+un MP4 de prueba con audio y video de más de 50 segundos.
+
 ## Compilar para Android
 
 Requisitos: Rust, el target Android de Rust, Android NDK y `cargo-apk`.

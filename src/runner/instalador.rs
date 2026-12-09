@@ -441,9 +441,16 @@ fn instalar_zipapp_desde(
     Ok(destino)
 }
 
-fn descargar_sumas_firmadas(cliente: &Client, base: &str) -> Result<(String, Vec<u8>), ErrorInstalacion> {
+fn descargar_sumas_firmadas(
+    cliente: &Client,
+    base: &str,
+) -> Result<(String, Vec<u8>), ErrorInstalacion> {
     let sumas = descargar_texto(cliente, &format!("{base}/{ARCHIVO_SUMAS}"))?;
-    let mut respuesta = abrir_respuesta(cliente, &format!("{base}/{ARCHIVO_SUMAS}.sig"), MAX_BYTES_SUMAS)?;
+    let mut respuesta = abrir_respuesta(
+        cliente,
+        &format!("{base}/{ARCHIVO_SUMAS}.sig"),
+        MAX_BYTES_SUMAS,
+    )?;
     let mut firma = Vec::new();
     transferir(&mut respuesta, &mut firma, MAX_BYTES_SUMAS, None)?;
     super::firma::verificar(sumas.as_bytes(), &firma).map_err(ErrorInstalacion::Validacion)?;
@@ -452,20 +459,31 @@ fn descargar_sumas_firmadas(cliente: &Client, base: &str) -> Result<(String, Vec
 
 #[cfg(any(target_os = "android", test))]
 fn guardar_prueba(destino: &Path, datos: &[u8]) -> Result<(), ErrorInstalacion> {
-    let dir = destino.parent().ok_or_else(|| ErrorInstalacion::Escritura("Ruta de prueba sin directorio".into()))?;
+    let dir = destino
+        .parent()
+        .ok_or_else(|| ErrorInstalacion::Escritura("Ruta de prueba sin directorio".into()))?;
     let mut temporal = ArchivoTemporal::crear(dir, "prueba")?;
-    temporal.archivo()?.write_all(datos).map_err(|e| ErrorInstalacion::Escritura(e.to_string()))?;
+    temporal
+        .archivo()?
+        .write_all(datos)
+        .map_err(|e| ErrorInstalacion::Escritura(e.to_string()))?;
     temporal.instalar(destino)
 }
 
 #[cfg(target_os = "android")]
 pub(crate) fn verificar_prueba_guardada(path: &Path, hash: &str) -> Result<(), String> {
     fn leer(path: &Path) -> Result<Vec<u8>, String> {
-        let file = File::open(path).map_err(|e| format!("No se pudo abrir {}: {e}", path.display()))?;
+        let file =
+            File::open(path).map_err(|e| format!("No se pudo abrir {}: {e}", path.display()))?;
         let mut bytes = Vec::new();
-        file.take(MAX_BYTES_SUMAS + 1).read_to_end(&mut bytes).map_err(|e| e.to_string())?;
+        file.take(MAX_BYTES_SUMAS + 1)
+            .read_to_end(&mut bytes)
+            .map_err(|e| e.to_string())?;
         if bytes.is_empty() || bytes.len() as u64 > MAX_BYTES_SUMAS {
-            return Err(format!("Prueba vacía o demasiado grande: {}", path.display()));
+            return Err(format!(
+                "Prueba vacía o demasiado grande: {}",
+                path.display()
+            ));
         }
         Ok(bytes)
     }

@@ -1,8 +1,10 @@
-use sequoia_openpgp as openpgp;
-use openpgp::parse::stream::{DetachedVerifierBuilder, MessageLayer, MessageStructure, VerificationHelper};
+use openpgp::parse::stream::{
+    DetachedVerifierBuilder, MessageLayer, MessageStructure, VerificationHelper,
+};
 use openpgp::parse::Parse;
 use openpgp::policy::StandardPolicy;
 use openpgp::{Cert, KeyHandle};
+use sequoia_openpgp as openpgp;
 
 const KEY: &[u8] = include_bytes!("yt-dlp-public.key");
 const FINGERPRINT: &str = "AC0CBBE6848D6A873464AF4E57CF65933B5A7581";
