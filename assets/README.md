@@ -161,9 +161,15 @@ No se deben mezclar con las antiguas `libavcodec.so`, `libavformat.so` o `libmpv
 
 Las fuentes originales y el directorio de compilación se conservan en
 `target/ffmpeg-android/`; las licencias LGPL se incorporan a `assets/android-licenses/`.
-Antes de distribuir el APK, acompañarlo de las fuentes exactas FFmpeg/LAME, ambas recetas
-de compilación, los cambios locales si existieran y las instrucciones de reconstrucción
-para cumplir las obligaciones LGPL. No distribuir únicamente los binarios sin ese material.
+Antes de publicar una release, proporcionar junto al APK las fuentes correspondientes de
+FFmpeg y LAME, ambas recetas, los cambios locales si existieran y las instrucciones de
+reconstrucción. Como el enlace es estático, también hay que preparar y probar los materiales
+e instrucciones necesarios para modificar las bibliotecas y volver a enlazar los ejecutables.
+No se ha verificado todavía ese procedimiento ni publicado el paquete correspondiente a
+estos binarios: las fuentes y licencias por sí solas no demuestran su cumplimiento.
+Revisar las condiciones aplicables y los avisos de distribución antes de publicar; la
+[guía oficial de FFmpeg](https://ffmpeg.org/legal.html) ofrece una lista de comprobación,
+pero no constituye asesoría jurídica.
 
 Después de compilar, regenerar el manifiesto con `-IncludeFfmpeg` y la versión
 verificada mediante `-FfmpegVersion`. Si una herramienta
