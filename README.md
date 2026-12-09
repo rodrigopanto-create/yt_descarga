@@ -50,6 +50,11 @@ antiguas de MPV. Las licencias se copian a los assets del APK; antes de distribu
 proporcionar también las fuentes correspondientes y la receta de compilación descrita en
 [`assets/README.md`](./assets/README.md).
 
+La aplicación muestra los avisos y textos de licencia de FFmpeg y LAME en **LICENCIAS**.
+Cada página que ofrezca un APK con estas herramientas debe enlazar a los materiales de fuentes
+y reenlace correspondientes en la misma release. El paquete preparado está en un borrador
+privado y todavía no constituye una descarga pública.
+
 La CI comprueba el formato Rust y compila la librería para Android ARM64, pero no sustituye
 las pruebas en un dispositivo. La prueba sin conexión `scripts/test_android_ffmpeg.py` verifica
 la conversión y decodificación MP3 y la unión de pistas mediante el runtime instalado; requiere

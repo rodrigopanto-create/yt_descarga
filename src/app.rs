@@ -26,6 +26,7 @@ pub struct YtApp {
     esta_descargando: bool,
     progreso: Option<f32>,
     etapa: String,
+    mostrar_licencias: bool,
     #[cfg(not(target_arch = "wasm32"))]
     consulta: String,
     #[cfg(not(target_arch = "wasm32"))]
@@ -59,6 +60,7 @@ impl Default for YtApp {
             esta_descargando: false,
             progreso: None,
             etapa: "SISTEMA LISTO".to_string(),
+            mostrar_licencias: false,
             #[cfg(not(target_arch = "wasm32"))]
             consulta: String::new(),
             #[cfg(not(target_arch = "wasm32"))]
@@ -432,6 +434,9 @@ impl eframe::App for YtApp {
                             .color(NEON_MAGENTA),
                     );
                 });
+                if ui.button("LICENCIAS").clicked() {
+                    self.mostrar_licencias = true;
+                }
             });
             ui.add_space(10.0);
             #[cfg(not(target_arch = "wasm32"))]
@@ -628,6 +633,28 @@ impl eframe::App for YtApp {
                         });
                 });
         });
+        if self.mostrar_licencias {
+            egui::Window::new("Licencias multimedia")
+                .open(&mut self.mostrar_licencias)
+                .vscroll(true)
+                .show(ctx, |ui| {
+                    ui.label("Esta aplicación utiliza FFmpeg 8.0.3 (LGPL 2.1 o posterior) y LAME 3.100 (LGPL 2).");
+                    ui.label("Las fuentes y los materiales para reconstrucción y reenlace deben acompañar la distribución del APK.");
+                    ui.hyperlink_to(
+                        "Releases y materiales de fuentes",
+                        "https://github.com/rodrigopanto-create/yt_descarga/releases",
+                    );
+                    ui.collapsing("Licencia FFmpeg (LGPL 2.1)", |ui| {
+                        ui.label(include_str!("../assets/android-licenses/FFmpeg-LGPL-2.1.txt"));
+                    });
+                    ui.collapsing("Licencia LAME (LGPL 2)", |ui| {
+                        ui.label(include_str!("../assets/android-licenses/LAME-LGPL-2.txt"));
+                    });
+                    ui.collapsing("Avisos de FFmpeg", |ui| {
+                        ui.label(include_str!("../assets/android-licenses/FFmpeg-LICENSE.txt"));
+                    });
+                });
+        }
     }
 }
 
