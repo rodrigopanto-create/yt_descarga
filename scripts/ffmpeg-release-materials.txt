@@ -1,0 +1,41 @@
+FFmpeg 8.0.3 and LAME 3.100: Android ARM64 release materials
+
+This package corresponds to these stripped executables:
+libffmpeg.so  SHA-256 9c1b4c5a8fbe20368d869da4a9af03f7fd6c02537e1621b07af30cdaac398d11
+libffprobe.so SHA-256 199e41b22749102261c93fc5576f0bea55eb30eb93d98e9c4a093c4b3dc0ffad
+
+The original unmodified source archives are in sources/. Their SHA-256 values
+are recorded in SHA256SUMS. FFmpeg is licensed under LGPL 2.1 or later; LAME
+is licensed under LGPL 2.0. License texts are in licenses/ and in the archives.
+Build scripts are in scripts/ and android/; android/build_ffmpeg.sh contains
+the configuration used to build the binaries with the NDK on Windows.
+
+The original linked executables and component objects are under relink/.
+To relink with Android NDK 30.0.16248370 and Git Bash on Windows:
+
+  bash scripts/relink-ffmpeg-android.sh "C:\path\to\android\ndk\30.0.16248370" output
+
+The output directory must be separate from relink/. The binaries are unstripped.
+Replace the static libraries in relink/lib/ with compatible rebuilt libraries
+before rerunning the command to relink against modified versions. The scripts
+do not install outputs into the application or overwrite the supplied objects.
+
+To rebuild libraries on Windows, install Git Bash, Visual Studio C++ Build
+Tools, and NDK 30.0.16248370. In the package root, create the directories
+target/ffmpeg-android/ and jniLibs/arm64-v8a/. Copy both source archives from
+sources/ to target/ffmpeg-android/ and extract them there, preserving their
+top-level directories. Modify the extracted sources if desired. Set
+ANDROID_NDK_HOME to the NDK path and run:
+
+  powershell -File scripts/Build-FFmpegAndroid.ps1
+
+The script uses the existing extracted directories. It builds executables into
+jniLibs/arm64-v8a/ and keeps the static libraries in target/ffmpeg-android/.
+Copy rebuilt libraries to relink/lib/ before using the relink script; keep
+your modified sources and document your changes. The original source trees
+were compared against the archives, and no changes were found.
+
+This material is for the FFmpeg/LAME binaries identified above. It is not a
+signed Android application, and it does not by itself establish legal
+compliance for any distribution. The distributor must provide the relevant
+notices, license terms, and corresponding materials with its application.
