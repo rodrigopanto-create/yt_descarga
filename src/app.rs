@@ -3,6 +3,8 @@ use crate::downloader::ejecutar_descarga;
 use crate::downloader::interpretar_progreso;
 #[cfg(not(target_arch = "wasm32"))]
 use crate::downloader::{ejecutar_descarga_controlada, es_error_al_detener, Cancelacion};
+#[cfg(not(target_arch = "wasm32"))]
+use crate::runner::buscador::{Busqueda, ResultadoBusqueda};
 use eframe::egui;
 use std::sync::mpsc::{channel, Receiver, Sender};
 #[cfg(not(target_arch = "wasm32"))]
@@ -26,6 +28,12 @@ pub struct YtApp {
     esta_descargando: bool,
     progreso: Option<f32>,
     etapa: String,
+    #[cfg(not(target_arch = "wasm32"))]
+    consulta: String,
+    #[cfg(not(target_arch = "wasm32"))]
+    resultados: Vec<ResultadoBusqueda>,
+    #[cfg(not(target_arch = "wasm32"))]
+    busqueda: Option<Receiver<Result<Busqueda, String>>>,
     #[cfg(target_os = "android")]
     recibir_compartidos: bool,
     #[cfg(target_os = "android")]
@@ -53,6 +61,12 @@ impl Default for YtApp {
             esta_descargando: false,
             progreso: None,
             etapa: "SISTEMA LISTO".to_string(),
+            #[cfg(not(target_arch = "wasm32"))]
+            consulta: String::new(),
+            #[cfg(not(target_arch = "wasm32"))]
+            resultados: Vec::new(),
+            #[cfg(not(target_arch = "wasm32"))]
+            busqueda: None,
             #[cfg(target_os = "android")]
             recibir_compartidos: true,
             #[cfg(target_os = "android")]
@@ -74,6 +88,26 @@ impl Default for YtApp {
 }
 
 impl YtApp {
+    #[cfg(not(target_arch = "wasm32"))]
+    fn iniciar_busqueda(&mut self, ctx: &egui::Context) {
+        let consulta = self.consulta.trim();
+        if consulta.is_empty() || consulta.chars().count() > 200 {
+            self.logs
+                .push_str("Error: Escribe una búsqueda de 1 a 200 caracteres.\n");
+            return;
+        }
+        let consulta = consulta.to_string();
+        let (tx, rx) = channel();
+        let ctx = ctx.clone();
+        self.resultados.clear();
+        self.busqueda = Some(rx);
+        std::thread::spawn(move || {
+            let resultado = crate::runner::buscador::buscar(&consulta);
+            let _ = tx.send(resultado);
+            ctx.request_repaint();
+        });
+    }
+
     pub fn new(cc: &eframe::CreationContext<'_>) -> Self {
         let mut style = (*cc.egui_ctx.style()).clone();
         for font in style.text_styles.values_mut() {
@@ -306,6 +340,34 @@ impl eframe::App for YtApp {
         }
 
         #[cfg(not(target_arch = "wasm32"))]
+        if let Some(rx) = &self.busqueda {
+            match rx.try_recv() {
+                Ok(Ok(busqueda)) => {
+                    if let Some(aviso) = busqueda.aviso {
+                        self.logs.push_str(&format!("Advertencia: {aviso}\n"));
+                    }
+                    if busqueda.resultados.is_empty() {
+                        self.logs.push_str("No se encontraron resultados.\n");
+                    } else {
+                        self.logs
+                            .push_str("Selecciona un resultado para descargar.\n");
+                    }
+                    self.resultados = busqueda.resultados;
+                    self.busqueda = None;
+                }
+                Ok(Err(error)) => {
+                    self.logs.push_str(&format!("Error de búsqueda: {error}\n"));
+                    self.busqueda = None;
+                }
+                Err(std::sync::mpsc::TryRecvError::Disconnected) => {
+                    self.logs.push_str("Error: se interrumpió la búsqueda.\n");
+                    self.busqueda = None;
+                }
+                Err(std::sync::mpsc::TryRecvError::Empty) => {}
+            }
+        }
+
+        #[cfg(not(target_arch = "wasm32"))]
         if let Some(rx) = &self.preparacion {
             use std::sync::mpsc::TryRecvError;
             match rx.try_recv() {
@@ -334,7 +396,6 @@ impl eframe::App for YtApp {
 
         #[cfg(not(target_arch = "wasm32"))]
         if self.preparacion.is_some() {
-            ctx.request_repaint_after(std::time::Duration::from_millis(250));
             egui::CentralPanel::default().show(ctx, |ui| {
                 ui.vertical_centered(|ui| {
                     ui.add_space((ui.available_height() * 0.16).max(28.0));
@@ -345,7 +406,7 @@ impl eframe::App for YtApp {
                             .color(NEON_CYAN),
                     );
                     ui.add_space(20.0);
-                    ui.spinner();
+                    barra_espera(ui);
                     ui.add_space(10.0);
                     ui.label(
                         egui::RichText::new(
@@ -389,6 +450,41 @@ impl eframe::App for YtApp {
                 });
             });
             ui.add_space(10.0);
+            #[cfg(not(target_arch = "wasm32"))]
+            {
+                ui.label(egui::RichText::new("BUSCAR EN YOUTUBE").strong().color(egui::Color32::WHITE));
+                let disponible = self.busqueda.is_none() && !self.esta_descargando;
+                ui.horizontal(|ui| {
+                    let ancho = (ui.available_width() - 105.0).max(40.0);
+                    ui.add_enabled(disponible, egui::TextEdit::singleline(&mut self.consulta)
+                        .hint_text("Artista, canción o video").desired_width(ancho));
+                    if ui.add_enabled(disponible, egui::Button::new("BUSCAR")).clicked() {
+                        self.iniciar_busqueda(ctx);
+                    }
+                });
+                if self.busqueda.is_some() {
+                    ui.label("Buscando en YouTube...");
+                    barra_espera(ui);
+                }
+                if !self.resultados.is_empty() {
+                    ui.label(egui::RichText::new("RESULTADOS").color(NEON_CYAN));
+                    let mut elegido = None;
+                    egui::ScrollArea::vertical().id_source("resultados_busqueda").max_height(150.0).show(ui, |ui| {
+                        for (indice, resultado) in self.resultados.iter().enumerate() {
+                            let texto = format!("{} — {}", resultado.titulo, resultado.canal);
+                            if ui.add_enabled(disponible, egui::Button::new(texto).wrap(true)).clicked() {
+                                elegido = Some(indice);
+                            }
+                        }
+                    });
+                    if let Some(indice) = elegido {
+                        self.url = self.resultados[indice].url.clone();
+                        self.resultados.clear();
+                        self.logs.push_str("Resultado seleccionado. Elige MP3 o MP4.\n");
+                    }
+                }
+                ui.add_space(8.0);
+            }
             ui.label(
                 egui::RichText::new("ENLACE")
                     .strong()
@@ -402,7 +498,7 @@ impl eframe::App for YtApp {
             ui.add_space(2.0);
 
             #[cfg(target_os = "android")]
-            let controles_disponibles = !self.esta_descargando && !self.importando_cookies;
+            let controles_disponibles = !self.esta_descargando && !self.importando_cookies && self.busqueda.is_none();
             #[cfg(not(target_os = "android"))]
             let controles_disponibles = !self.esta_descargando;
             ui.horizontal_wrapped(|ui| {
@@ -516,14 +612,8 @@ impl eframe::App for YtApp {
                 }
                 #[cfg(not(target_arch = "wasm32"))]
                 if self.deteniendo {
-                    ui.horizontal(|ui| {
-                        ui.spinner();
-                        ui.label(
-                            egui::RichText::new("DETENIENDO PROCESO...")
-                                .strong()
-                                .color(NEON_AMBER),
-                        );
-                    });
+                    ui.label(egui::RichText::new("DETENIENDO PROCESO...").strong().color(NEON_AMBER));
+                    barra_espera(ui);
                 } else {
                     mostrar_progreso(ui, &self.etapa, self.progreso);
                 }
@@ -630,11 +720,33 @@ fn mostrar_progreso(ui: &mut egui::Ui, etapa: &str, progreso: Option<f32>) {
                 .show_percentage(),
         );
     } else {
-        ui.horizontal(|ui| {
-            ui.spinner();
-            ui.label(format!("Trabajando... {etapa}"));
-        });
+        ui.label(format!("Trabajando... {etapa}"));
+        barra_espera(ui);
     }
+}
+
+fn barra_espera(ui: &mut egui::Ui) {
+    let ancho = ui.available_width();
+    let (rect, _) = ui.allocate_exact_size(egui::vec2(ancho, 10.0), egui::Sense::hover());
+    ui.painter()
+        .rect_filled(rect, 3.0, egui::Color32::from_rgb(1, 12, 14));
+    let fase = (ui.input(|i| i.time) * 0.65).rem_euclid(2.0) as f32;
+    let posicion = if fase <= 1.0 { fase } else { 2.0 - fase };
+    let longitud = (rect.width() * 0.18).max(8.0).min(rect.width());
+    let centro = rect.left() + longitud / 2.0 + posicion * (rect.width() - longitud);
+    for (escala, color) in [
+        (1.0, egui::Color32::from_rgb(13, 61, 48)),
+        (0.65, egui::Color32::from_rgb(26, 105, 83)),
+        (0.3, NEON_CYAN),
+    ] {
+        let luz = egui::Rect::from_center_size(
+            egui::pos2(centro, rect.center().y),
+            egui::vec2(longitud * escala, rect.height()),
+        );
+        ui.painter().rect_filled(luz, 3.0, color);
+    }
+    ui.ctx()
+        .request_repaint_after(std::time::Duration::from_millis(33));
 }
 
 #[cfg(test)]

@@ -7,6 +7,8 @@ Aplicación Android nativa escrita en Rust con interfaz `egui`. La aplicación d
 - El único destino de compilación de la aplicación es Android `arm64-v8a`.
 - La entrada activa es la librería Android `yt_descarga_lib`; no se genera un ejecutable de escritorio ni un cliente WASM.
 - La interfaz permite pegar una URL desde el portapapeles, elegir MP3 o MP4 y ver los mensajes de la descarga.
+- El buscador consulta YouTube con yt-dlp y muestra hasta ocho resultados; al elegir uno se coloca su enlace para descargarlo como MP3 o MP4. Requiere conexión a Internet.
+- Durante la preparación, la búsqueda y otras esperas se muestra una luz animada; cuando se conoce el avance de una descarga se muestra su porcentaje real.
 - Los permisos Android activos se declaran en `Cargo.toml` bajo `package.metadata.android.uses_permission`, porque `cargo-apk` genera el manifiesto del APK desde esa configuración.
 - El runtime Android valida los hashes de CPython, yt-dlp y sus archivos antes de instalarlos en el directorio privado de la app.
 - Las descargas se escriben primero en almacenamiento privado temporal. En Android 10 o posterior se publican en `Descargas/yt_descarga` mediante MediaStore; en versiones anteriores se guardan en el directorio externo privado de la app.

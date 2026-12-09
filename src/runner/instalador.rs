@@ -36,7 +36,7 @@ use ring::digest::{Context, SHA256};
 pub const REPO_YTDLP: &str = "https://github.com/yt-dlp/yt-dlp";
 const ARCHIVO_SUMAS: &str = "SHA2-256SUMS";
 const MAX_BYTES_SUMAS: u64 = 256 * 1024;
-const MAX_BYTES_SALIDA_PROCESO: u64 = 16 * 1024;
+pub(crate) const MAX_BYTES_SALIDA_PROCESO: u64 = 16 * 1024;
 const MAX_CARACTERES_MENSAJE: usize = 512;
 const TAM_BUFFER: usize = 64 * 1024;
 const TAM_CABECERA: u64 = 4096;
