@@ -18,6 +18,7 @@ y confirma la publicación del archivo en Descargas.
 
 - El único destino de compilación de la aplicación es Android `arm64-v8a`.
 - La entrada activa es la librería Android `yt_descarga_lib`; no se genera un ejecutable de escritorio ni un cliente WASM.
+- La versión de escritorio para Windows y Linux queda pendiente; el proyecto no incluye una PWA ni un servidor web.
 - La interfaz permite pegar una URL desde el portapapeles, elegir MP3 o MP4 y ver los mensajes de la descarga.
 - El buscador consulta YouTube con yt-dlp y muestra hasta ocho resultados; al elegir uno se coloca su enlace para descargarlo como MP3 o MP4. Requiere conexión a Internet.
 - Durante la preparación, la búsqueda y otras esperas se muestra una luz animada; cuando se conoce el avance de una descarga se muestra su porcentaje real.

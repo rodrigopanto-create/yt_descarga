@@ -1,5 +1,3 @@
-#[cfg(target_arch = "wasm32")]
-use crate::downloader::ejecutar_descarga;
 use crate::downloader::interpretar_progreso;
 #[cfg(not(target_arch = "wasm32"))]
 use crate::downloader::{ejecutar_descarga_controlada, es_error_al_detener, Cancelacion};
@@ -187,10 +185,6 @@ impl YtApp {
             {
                 es_error_al_detener(msg)
             }
-            #[cfg(target_arch = "wasm32")]
-            {
-                false
-            }
         } {
             #[cfg(not(target_arch = "wasm32"))]
             {
@@ -262,16 +256,6 @@ impl YtApp {
 
         let url = self.url.trim().to_string();
         let tx = self.tx.clone();
-
-        // -------------------------------------------------------------
-        // RAMA PARA WEBASSEMBLY (NAVEGADOR)
-        // -------------------------------------------------------------
-        #[cfg(target_arch = "wasm32")]
-        {
-            wasm_bindgen_futures::spawn_local(async move {
-                ejecutar_descarga(url, es_mp3, tx);
-            });
-        }
 
         // -------------------------------------------------------------
         // RAMA PARA ESCRITORIO Y ANDROID (HILOS NATIVOS)
@@ -529,13 +513,6 @@ impl eframe::App for YtApp {
                         }
                     }
 
-                    // 3. WEBASSEMBLY
-                    #[cfg(target_arch = "wasm32")]
-                    {
-                        self.logs.push_str(
-                            "Para pegar en Web, usa Ctrl+V dentro del cuadro de texto.\n",
-                        );
-                    }
                 }
 
                 if ui
@@ -617,8 +594,6 @@ impl eframe::App for YtApp {
                 } else {
                     mostrar_progreso(ui, &self.etapa, self.progreso);
                 }
-                #[cfg(target_arch = "wasm32")]
-                mostrar_progreso(ui, &self.etapa, self.progreso);
             }
 
             ui.add_space(8.0);

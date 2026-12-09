@@ -286,14 +286,3 @@ fn descargar_fallback_github(target_dir: &Path) -> Result<BinaryPaths, String> {
         ffmpeg: ffmpeg_companero(Some(target_dir)).or_else(|| which::which("ffmpeg").ok()),
     })
 }
-
-// =========================================================================
-// CÓDIGO DUMMY PARA WEBASSEMBLY (Navegador)
-// =========================================================================
-#[cfg(target_arch = "wasm32")]
-pub fn resolver_binarios() -> Result<BinaryPaths, String> {
-    Ok(BinaryPaths {
-        ytdlp: PathBuf::from("web_yt_dlp"),
-        ffmpeg: None,
-    })
-}

@@ -2,7 +2,7 @@
 
 ## Alcance
 
-La aplicación activa se compila únicamente como librería Android para `arm64-v8a`. `Cargo.toml` desactiva la detección automática de ejecutables para que `src/main.rs` no se construya como aplicación de escritorio. El código PWA/WASM y el servidor web local quedan fuera del build actual.
+La aplicación activa se compila únicamente como librería Android para `arm64-v8a`. `Cargo.toml` desactiva la detección automática de ejecutables para que `src/main.rs` no se construya como aplicación de escritorio. La versión de escritorio queda pendiente; la PWA y el servidor web no forman parte del proyecto activo.
 
 ## Arquitectura
 
@@ -76,4 +76,4 @@ separada; no se usa como ejecutable.
 
 ## Código diferido
 
-`src/main.rs`, `src/runner/instalador.rs`, `index.html`, `web/` y los archivos PWA permanecen en el repositorio, pero no son compilados ni forman parte del flujo Android. Se mantienen separados del destino actual para retomarlos cuando se inicie el trabajo de escritorio/web.
+`src/main.rs` conserva un punto de partida para escritorio, pero no se compila actualmente. `src/runner/instalador.rs` también contiene utilidades compartidas para validar el runtime y las actualizaciones de Android.
