@@ -2,6 +2,18 @@
 
 Aplicación Android nativa escrita en Rust con interfaz `egui`. La aplicación descarga audio o video mediante `yt-dlp`, ejecutado en un hilo secundario, y muestra la salida en pantalla.
 
+## Capturas y flujo de uso
+
+Capturas tomadas en Android: busca un video, selecciona un resultado y elige MP3
+o MP4. Durante la espera aparece una luz animada; la consola muestra el estado
+y confirma la publicación del archivo en Descargas.
+
+| 1. Inicio | 2. Resultados de búsqueda |
+|:---:|:---:|
+| <img src="docs/capturas/01-inicio.png" alt="Pantalla inicial con buscador, enlace y opciones MP3 y MP4" width="300"> | <img src="docs/capturas/02-busqueda.png" alt="Lista de resultados de búsqueda en YouTube" width="300"> |
+| **3. Preparando la descarga** | **4. Descarga publicada** |
+| <img src="docs/capturas/03-descarga.png" alt="Descarga en preparación con luz animada y botón Detener" width="300"> | <img src="docs/capturas/04-completada.png" alt="Consola que confirma la publicación del archivo descargado" width="300"> |
+
 ## Alcance actual
 
 - El único destino de compilación de la aplicación es Android `arm64-v8a`.
